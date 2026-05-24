@@ -54,10 +54,20 @@ class ImpactReport:
 
 
 @dataclass(frozen=True)
+class Debris:
+    angle_deg: float
+    speed: float
+    size: float
+    spin_deg: float
+    color_index: int
+
+
+@dataclass(frozen=True)
 class Explosion:
     x: float
     y: float
     intensity: float
+    debris: tuple[Debris, ...]
     elapsed: float = 0.0
 
 
@@ -245,4 +255,23 @@ class GameState:
             abs(self.lander.angle_deg),
             message,
         )
-        self.explosion = Explosion(self.lander.x, self.lander.y, intensity)
+        self.explosion = Explosion(
+            self.lander.x,
+            self.lander.y,
+            intensity,
+            self._make_debris(intensity),
+        )
+
+    def _make_debris(self, intensity: float) -> tuple[Debris, ...]:
+        pieces: list[Debris] = []
+        for idx in range(14):
+            pieces.append(
+                Debris(
+                    angle_deg=(self.lander.angle_deg + idx * 137.5) % 360.0,
+                    speed=(52.0 + (idx % 5) * 19.0) * intensity,
+                    size=3.0 + (idx % 4) * 1.6,
+                    spin_deg=(-220.0 + idx * 41.0),
+                    color_index=idx % 4,
+                )
+            )
+        return tuple(pieces)

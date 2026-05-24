@@ -11,7 +11,7 @@ from moon_lander.constants import (
     MIN_SCREEN_HEIGHT,
     MIN_SCREEN_WIDTH,
 )
-from moon_lander.game import Controls, FlightStatus, GameState
+from moon_lander.game import Controls, Explosion, FlightStatus, GameState
 
 SKY_TOP = (8, 14, 32)
 SKY_BOTTOM = (22, 30, 54)
@@ -186,7 +186,7 @@ def draw_lander(screen: pygame.Surface, game: GameState) -> None:
 
 def draw_explosion(screen: pygame.Surface, game: GameState) -> None:
     explosion = game.explosion
-    if explosion is None or explosion.elapsed > 1.4:
+    if explosion is None or explosion.elapsed > 1.6:
         return
 
     progress = min(1.0, explosion.elapsed / 1.4)
@@ -215,7 +215,38 @@ def draw_explosion(screen: pygame.Surface, game: GameState) -> None:
         color = (255, 180 - (idx % 3) * 35, 58, alpha)
         pygame.draw.line(surface, color, start, end, max(1, int(3 * (1.0 - progress))))
 
+    draw_debris(surface, explosion)
     screen.blit(surface, (0, 0))
+
+
+def draw_debris(surface: pygame.Surface, explosion: Explosion) -> None:
+    colors = (
+        (205, 167, 84),
+        (116, 118, 126),
+        (230, 230, 214),
+        (118, 198, 214),
+    )
+    elapsed = explosion.elapsed
+    alpha = max(0, int(255 * (1.0 - min(1.0, elapsed / 1.6))))
+    gravity_drop = 70.0 * elapsed * elapsed
+
+    for piece in explosion.debris:
+        travel_angle = radians(piece.angle_deg)
+        x = explosion.x + cos(travel_angle) * piece.speed * elapsed
+        y = explosion.y + sin(travel_angle) * piece.speed * elapsed + gravity_drop
+        rotation = radians(piece.angle_deg + piece.spin_deg * elapsed)
+        length = piece.size * 2.8
+        width = piece.size
+        local_points = ((-length, -width), (length * 0.75, -width * 0.45), (length, width), (-length * 0.65, width * 0.55))
+        points = []
+        for local_x, local_y in local_points:
+            rotated_x = local_x * cos(rotation) - local_y * sin(rotation)
+            rotated_y = local_x * sin(rotation) + local_y * cos(rotation)
+            points.append((int(x + rotated_x), int(y + rotated_y)))
+
+        red, green, blue = colors[piece.color_index]
+        pygame.draw.polygon(surface, (red, green, blue, alpha), points)
+        pygame.draw.line(surface, (42, 42, 45, alpha), points[0], points[2], 1)
 
 
 def draw_hud(screen: pygame.Surface, game: GameState, font: pygame.font.Font) -> None:

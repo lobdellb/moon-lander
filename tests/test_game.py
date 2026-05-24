@@ -169,6 +169,8 @@ def test_crash_creates_and_advances_explosion() -> None:
     assert game.explosion.x == game.lander.x
     assert game.explosion.y == game.lander.y
     assert game.explosion.intensity > 0
+    assert len(game.explosion.debris) >= 10
+    assert game.explosion.debris[0].speed > 0
 
     game.update(Controls(), 1 / 20)
 
