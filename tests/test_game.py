@@ -1,0 +1,81 @@
+from random import Random
+
+from moon_lander.game import Controls, FlightStatus, GameState, Lander
+from moon_lander.terrain import LandingPad, Terrain, generate_terrain
+
+
+def test_generated_terrain_has_flat_landing_pads() -> None:
+    terrain = generate_terrain(800, 600, rng=Random(7), pad_count=3)
+
+    assert len(terrain.landing_pads) == 3
+    for pad in terrain.landing_pads:
+        assert pad.end_x > pad.start_x
+        assert terrain.y_at(pad.start_x) == pad.y
+        assert terrain.y_at((pad.start_x + pad.end_x) / 2) == pad.y
+        assert terrain.y_at(pad.end_x) == pad.y
+
+
+def test_slow_level_contact_on_pad_lands_successfully() -> None:
+    terrain = Terrain(
+        points=((0.0, 500.0), (300.0, 500.0), (420.0, 500.0), (800.0, 500.0)),
+        landing_pads=(LandingPad(300.0, 420.0, 500.0),),
+    )
+    game = GameState(
+        terrain=terrain,
+        lander=Lander(x=360.0, y=480.5, vx=6.0, vy=8.0, angle_deg=1.0, fuel=50.0),
+    )
+
+    game.update(Controls(), 1 / 30)
+
+    assert game.status is FlightStatus.LANDED
+    assert game.report is not None
+    assert game.report.message == "Landing successful"
+
+
+def test_fast_contact_crashes_even_on_pad() -> None:
+    terrain = Terrain(
+        points=((0.0, 500.0), (300.0, 500.0), (420.0, 500.0), (800.0, 500.0)),
+        landing_pads=(LandingPad(300.0, 420.0, 500.0),),
+    )
+    game = GameState(
+        terrain=terrain,
+        lander=Lander(x=360.0, y=480.5, vx=6.0, vy=55.0, angle_deg=0.0, fuel=50.0),
+    )
+
+    game.update(Controls(), 1 / 30)
+
+    assert game.status is FlightStatus.CRASHED
+    assert game.report is not None
+    assert game.report.vertical_speed > 20
+
+
+def test_tilted_contact_crashes_on_pad() -> None:
+    terrain = Terrain(
+        points=((0.0, 500.0), (300.0, 500.0), (420.0, 500.0), (800.0, 500.0)),
+        landing_pads=(LandingPad(300.0, 420.0, 500.0),),
+    )
+    game = GameState(
+        terrain=terrain,
+        lander=Lander(x=360.0, y=480.5, vx=1.0, vy=4.0, angle_deg=16.0, fuel=50.0),
+    )
+
+    game.update(Controls(), 1 / 30)
+
+    assert game.status is FlightStatus.CRASHED
+
+
+def test_fuel_exhaustion_loses_game() -> None:
+    terrain = Terrain(
+        points=((0.0, 500.0), (800.0, 500.0)),
+        landing_pads=(LandingPad(300.0, 420.0, 500.0),),
+    )
+    game = GameState(
+        terrain=terrain,
+        lander=Lander(x=100.0, y=100.0, vx=0.0, vy=0.0, angle_deg=0.0, fuel=0.1),
+    )
+
+    game.update(Controls(thrust=True), 1 / 10)
+
+    assert game.status is FlightStatus.OUT_OF_FUEL
+    assert game.report is not None
+    assert game.report.message == "Fuel exhausted"

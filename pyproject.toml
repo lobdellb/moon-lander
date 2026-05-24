@@ -1,0 +1,25 @@
+[project]
+name = "moon-lander"
+version = "0.1.0"
+description = "A small pygame lunar lander game with testable simulation logic."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pygame>=2.6.1",
+]
+
+[project.scripts]
+moon-lander = "moon_lander.app:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
