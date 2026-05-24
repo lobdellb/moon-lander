@@ -25,6 +25,8 @@ LEM_GOLD = (202, 165, 82)
 LEM_SHADOW = (92, 93, 100)
 WINDOW = (128, 204, 220)
 FLAME = (255, 114, 46)
+RESIZE_COMMIT_DELAY_MS = 180
+
 
 
 def main() -> None:
@@ -38,6 +40,8 @@ def main() -> None:
     width, height = screen.get_size()
     game = GameState.new(rng, width=width, height=height)
     stars = make_stars(width, height, rng)
+    pending_resize: tuple[int, int] | None = None
+    last_resize_event_ms = 0
 
     running = True
     while running:
@@ -51,12 +55,16 @@ def main() -> None:
                 elif event.key == pygame.K_r and game.status is not FlightStatus.FLYING:
                     game.reset(rng)
                     stars = make_stars(game.width, game.height, rng)
-            elif event.type == pygame.VIDEORESIZE:
-                width = max(MIN_SCREEN_WIDTH, event.w)
-                height = max(MIN_SCREEN_HEIGHT, event.h)
-                screen = pygame.display.set_mode((width, height), pygame.RESIZABLE)
-                game.reset(rng, width=width, height=height)
-                stars = make_stars(width, height, rng)
+            elif is_resize_event(event):
+                pending_resize = normalized_window_size(*resize_event_size(event))
+                last_resize_event_ms = pygame.time.get_ticks()
+            elif event.type == pygame.MOUSEBUTTONUP and pending_resize is not None:
+                screen, stars = commit_resize(pending_resize, rng, game)
+                pending_resize = None
+
+        if should_commit_pending_resize(pending_resize, last_resize_event_ms):
+            screen, stars = commit_resize(pending_resize, rng, game)
+            pending_resize = None
 
         keys = pygame.key.get_pressed()
         controls = Controls(
@@ -70,6 +78,39 @@ def main() -> None:
         pygame.display.flip()
 
     pygame.quit()
+
+
+def is_resize_event(event: pygame.event.Event) -> bool:
+    return event.type == pygame.VIDEORESIZE or event.type == pygame.WINDOWRESIZED
+
+
+def resize_event_size(event: pygame.event.Event) -> tuple[int, int]:
+    width = getattr(event, "w", getattr(event, "x", DEFAULT_SCREEN_WIDTH))
+    height = getattr(event, "h", getattr(event, "y", DEFAULT_SCREEN_HEIGHT))
+    return int(width), int(height)
+
+
+def normalized_window_size(width: int, height: int) -> tuple[int, int]:
+    return max(MIN_SCREEN_WIDTH, width), max(MIN_SCREEN_HEIGHT, height)
+
+
+def should_commit_pending_resize(pending_resize: tuple[int, int] | None, last_resize_event_ms: int) -> bool:
+    if pending_resize is None:
+        return False
+    if any(pygame.mouse.get_pressed()):
+        return False
+    return pygame.time.get_ticks() - last_resize_event_ms >= RESIZE_COMMIT_DELAY_MS
+
+
+def commit_resize(
+    size: tuple[int, int],
+    rng: Random,
+    game: GameState,
+) -> tuple[pygame.Surface, list[tuple[int, int, int]]]:
+    width, height = size
+    screen = pygame.display.set_mode((width, height), pygame.RESIZABLE)
+    game.reset(rng, width=width, height=height)
+    return screen, make_stars(width, height, rng)
 
 
 def make_stars(width: int, height: int, rng: Random) -> list[tuple[int, int, int]]:

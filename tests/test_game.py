@@ -1,5 +1,6 @@
 from random import Random
 
+from moon_lander.app import normalized_window_size
 from moon_lander.game import Controls, FlightStatus, GameState, Lander
 from moon_lander.terrain import LandingPad, Terrain, generate_terrain
 
@@ -13,6 +14,11 @@ def test_generated_terrain_has_flat_landing_pads() -> None:
         assert terrain.y_at(pad.start_x) == pad.y
         assert terrain.y_at((pad.start_x + pad.end_x) / 2) == pad.y
         assert terrain.y_at(pad.end_x) == pad.y
+
+
+def test_normalized_window_size_enforces_minimums() -> None:
+    assert normalized_window_size(200, 100) == (480, 360)
+    assert normalized_window_size(900, 700) == (900, 700)
 
 
 def test_new_game_uses_requested_dimensions() -> None:
