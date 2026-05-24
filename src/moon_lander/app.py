@@ -220,9 +220,6 @@ def draw_status_overlay(
     if game.status is FlightStatus.LANDED:
         title = "LANDING SUCCESSFUL"
         title_color = PAD
-    elif game.status is FlightStatus.OUT_OF_FUEL:
-        title = "OUT OF FUEL"
-        title_color = AMBER
     else:
         title = "CRASH"
         title_color = RED

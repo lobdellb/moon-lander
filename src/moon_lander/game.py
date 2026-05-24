@@ -14,7 +14,6 @@ from moon_lander.constants import (
     LANDER_FOOT_Y,
     MAIN_THRUST_ACCEL,
     MAX_FUEL,
-    MAX_PITCH_DEG,
     ROTATION_RATE_DEG,
     SAFE_HORIZONTAL_SPEED,
     SAFE_PITCH_DEG,
@@ -28,7 +27,6 @@ class FlightStatus(str, Enum):
     FLYING = "flying"
     LANDED = "landed"
     CRASHED = "crashed"
-    OUT_OF_FUEL = "out_of_fuel"
 
 
 @dataclass(frozen=True)
@@ -128,7 +126,7 @@ class GameState:
             angle -= ROTATION_RATE_DEG * dt
         if controls.rotate_right:
             angle += ROTATION_RATE_DEG * dt
-        angle = max(-MAX_PITCH_DEG, min(MAX_PITCH_DEG, angle))
+        angle %= 360.0
 
         ax = 0.0
         ay = GRAVITY
@@ -150,13 +148,11 @@ class GameState:
         self.thrust_percent = int(self.thrust_level / THRUST_LEVELS * 100) if thrusting else 0
         self.lander = replace(lander, x=x, y=y, vx=vx, vy=vy, angle_deg=angle, fuel=fuel)
 
-        if thrusting and fuel <= 0.0:
-            self.status = FlightStatus.OUT_OF_FUEL
+        if fuel <= 0.0:
             self.thrust_level = 0
             self.thrust_percent = 0
-            self.report = ImpactReport(abs(vx), abs(vy), abs(angle), "Fuel exhausted")
-            return
 
+        self._wrap_horizontal_position()
         self._resolve_world_bounds()
         if self.status is FlightStatus.FLYING:
             self._resolve_terrain_contact()
@@ -172,8 +168,14 @@ class GameState:
         rotated_y = local_x * sin(angle) + local_y * cos(angle)
         return self.lander.x + rotated_x, self.lander.y + rotated_y
 
+    def _wrap_horizontal_position(self) -> None:
+        if self.lander.x < 0.0:
+            self.lander = replace(self.lander, x=self.lander.x + self.width)
+        elif self.lander.x > self.width:
+            self.lander = replace(self.lander, x=self.lander.x - self.width)
+
     def _resolve_world_bounds(self) -> None:
-        if self.lander.x < -30 or self.lander.x > self.width + 30 or self.lander.y > self.height + 50:
+        if self.lander.y > self.height + 50:
             self._crash("Lost contact with the lunar surface")
 
     def _resolve_terrain_contact(self) -> None:

@@ -153,7 +153,43 @@ def test_tilted_contact_crashes_on_pad() -> None:
     assert game.status is FlightStatus.CRASHED
 
 
-def test_fuel_exhaustion_loses_game() -> None:
+def test_full_rotation_is_allowed() -> None:
+    terrain = Terrain(points=((0.0, 500.0), (800.0, 500.0)), landing_pads=())
+    game = GameState(
+        width=800,
+        height=600,
+        terrain=terrain,
+        lander=Lander(x=100.0, y=100.0, vx=0.0, vy=0.0, angle_deg=358.0, fuel=100.0),
+    )
+
+    game.update(Controls(rotate_right=True), 1 / 20)
+
+    assert 0.0 <= game.lander.angle_deg < 360.0
+    assert game.lander.angle_deg < 10.0
+
+
+def test_horizontal_position_wraps_across_screen_edges() -> None:
+    terrain = Terrain(points=((0.0, 500.0), (800.0, 500.0)), landing_pads=())
+    game = GameState(
+        width=800,
+        height=600,
+        terrain=terrain,
+        lander=Lander(x=799.0, y=100.0, vx=100.0, vy=0.0, angle_deg=0.0, fuel=100.0),
+    )
+
+    game.update(Controls(), 1 / 20)
+
+    assert 0.0 <= game.lander.x < 10.0
+    assert game.status is FlightStatus.FLYING
+
+    game.lander = Lander(x=1.0, y=100.0, vx=-100.0, vy=0.0, angle_deg=0.0, fuel=100.0)
+    game.update(Controls(), 1 / 20)
+
+    assert 790.0 < game.lander.x <= 800.0
+    assert game.status is FlightStatus.FLYING
+
+
+def test_fuel_exhaustion_stops_thrust_but_does_not_end_game() -> None:
     terrain = Terrain(
         points=((0.0, 500.0), (800.0, 500.0)),
         landing_pads=(LandingPad(300.0, 420.0, 500.0),),
@@ -168,6 +204,7 @@ def test_fuel_exhaustion_loses_game() -> None:
     game.set_thrust_level(10)
     game.update(Controls(), 1 / 10)
 
-    assert game.status is FlightStatus.OUT_OF_FUEL
-    assert game.report is not None
-    assert game.report.message == "Fuel exhausted"
+    assert game.status is FlightStatus.FLYING
+    assert game.thrust_level == 0
+    assert game.thrust_percent == 0
+    assert game.report is None
