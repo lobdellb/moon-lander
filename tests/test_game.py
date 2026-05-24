@@ -15,12 +15,34 @@ def test_generated_terrain_has_flat_landing_pads() -> None:
         assert terrain.y_at(pad.end_x) == pad.y
 
 
+def test_new_game_uses_requested_dimensions() -> None:
+    game = GameState.new(Random(3), width=1024, height=720)
+
+    assert game.width == 1024
+    assert game.height == 720
+    assert game.terrain.points[-1][0] == 1024
+    assert 0 < game.lander.x < 1024
+    assert 0 < game.lander.y < 720
+
+
+def test_reset_can_rebuild_for_new_dimensions() -> None:
+    game = GameState.new(Random(3), width=800, height=600)
+
+    game.reset(Random(4), width=640, height=480)
+
+    assert game.width == 640
+    assert game.height == 480
+    assert game.terrain.points[-1][0] == 640
+
+
 def test_slow_level_contact_on_pad_lands_successfully() -> None:
     terrain = Terrain(
         points=((0.0, 500.0), (300.0, 500.0), (420.0, 500.0), (800.0, 500.0)),
         landing_pads=(LandingPad(300.0, 420.0, 500.0),),
     )
     game = GameState(
+        width=800,
+        height=600,
         terrain=terrain,
         lander=Lander(x=360.0, y=480.5, vx=6.0, vy=8.0, angle_deg=1.0, fuel=50.0),
     )
@@ -38,6 +60,8 @@ def test_fast_contact_crashes_even_on_pad() -> None:
         landing_pads=(LandingPad(300.0, 420.0, 500.0),),
     )
     game = GameState(
+        width=800,
+        height=600,
         terrain=terrain,
         lander=Lander(x=360.0, y=480.5, vx=6.0, vy=55.0, angle_deg=0.0, fuel=50.0),
     )
@@ -55,6 +79,8 @@ def test_tilted_contact_crashes_on_pad() -> None:
         landing_pads=(LandingPad(300.0, 420.0, 500.0),),
     )
     game = GameState(
+        width=800,
+        height=600,
         terrain=terrain,
         lander=Lander(x=360.0, y=480.5, vx=1.0, vy=4.0, angle_deg=16.0, fuel=50.0),
     )
@@ -70,6 +96,8 @@ def test_fuel_exhaustion_loses_game() -> None:
         landing_pads=(LandingPad(300.0, 420.0, 500.0),),
     )
     game = GameState(
+        width=800,
+        height=600,
         terrain=terrain,
         lander=Lander(x=100.0, y=100.0, vx=0.0, vy=0.0, angle_deg=0.0, fuel=0.1),
     )

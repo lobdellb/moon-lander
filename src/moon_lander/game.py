@@ -6,6 +6,8 @@ from math import cos, radians, sin
 from random import Random
 
 from moon_lander.constants import (
+    DEFAULT_SCREEN_HEIGHT,
+    DEFAULT_SCREEN_WIDTH,
     FUEL_BURN_RATE,
     GRAVITY,
     LANDER_FOOT_SPAN,
@@ -17,8 +19,6 @@ from moon_lander.constants import (
     SAFE_HORIZONTAL_SPEED,
     SAFE_PITCH_DEG,
     SAFE_VERTICAL_SPEED,
-    SCREEN_HEIGHT,
-    SCREEN_WIDTH,
 )
 from moon_lander.terrain import Terrain, generate_terrain
 
@@ -57,6 +57,8 @@ class ImpactReport:
 
 @dataclass
 class GameState:
+    width: int
+    height: int
     terrain: Terrain
     lander: Lander
     status: FlightStatus = FlightStatus.FLYING
@@ -64,15 +66,41 @@ class GameState:
     report: ImpactReport | None = None
 
     @classmethod
-    def new(cls, rng: Random | None = None) -> GameState:
-        terrain = generate_terrain(SCREEN_WIDTH, SCREEN_HEIGHT, rng=rng)
+    def new(
+        cls,
+        rng: Random | None = None,
+        *,
+        width: int = DEFAULT_SCREEN_WIDTH,
+        height: int = DEFAULT_SCREEN_HEIGHT,
+    ) -> GameState:
+        terrain = generate_terrain(width, height, rng=rng)
         return cls(
+            width=width,
+            height=height,
             terrain=terrain,
-            lander=Lander(x=70.0, y=120.0, vx=42.0, vy=-2.0, angle_deg=0.0),
+            lander=Lander(
+                x=max(55.0, width * 0.09),
+                y=max(85.0, height * 0.20),
+                vx=42.0,
+                vy=-2.0,
+                angle_deg=0.0,
+            ),
         )
 
-    def reset(self, rng: Random | None = None) -> None:
-        fresh = GameState.new(rng)
+    def reset(
+        self,
+        rng: Random | None = None,
+        *,
+        width: int | None = None,
+        height: int | None = None,
+    ) -> None:
+        fresh = GameState.new(
+            rng,
+            width=width or self.width,
+            height=height or self.height,
+        )
+        self.width = fresh.width
+        self.height = fresh.height
         self.terrain = fresh.terrain
         self.lander = fresh.lander
         self.status = fresh.status
@@ -132,7 +160,7 @@ class GameState:
         return self.lander.x + rotated_x, self.lander.y + rotated_y
 
     def _resolve_world_bounds(self) -> None:
-        if self.lander.x < -30 or self.lander.x > SCREEN_WIDTH + 30 or self.lander.y > SCREEN_HEIGHT + 50:
+        if self.lander.x < -30 or self.lander.x > self.width + 30 or self.lander.y > self.height + 50:
             self._crash("Lost contact with the lunar surface")
 
     def _resolve_terrain_contact(self) -> None:

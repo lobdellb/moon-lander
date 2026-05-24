@@ -5,7 +5,12 @@ from random import Random
 
 import pygame
 
-from moon_lander.constants import SCREEN_HEIGHT, SCREEN_WIDTH
+from moon_lander.constants import (
+    DEFAULT_SCREEN_HEIGHT,
+    DEFAULT_SCREEN_WIDTH,
+    MIN_SCREEN_HEIGHT,
+    MIN_SCREEN_WIDTH,
+)
 from moon_lander.game import Controls, FlightStatus, GameState
 
 SKY_TOP = (8, 14, 32)
@@ -25,13 +30,14 @@ FLAME = (255, 114, 46)
 def main() -> None:
     pygame.init()
     pygame.display.set_caption("Moon Lander")
-    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    screen = pygame.display.set_mode((DEFAULT_SCREEN_WIDTH, DEFAULT_SCREEN_HEIGHT), pygame.RESIZABLE)
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("consolas", 18)
     big_font = pygame.font.SysFont("consolas", 34, bold=True)
     rng = Random()
-    game = GameState.new(rng)
-    stars = [(rng.randrange(0, SCREEN_WIDTH), rng.randrange(0, 330), rng.randrange(1, 3)) for _ in range(120)]
+    width, height = screen.get_size()
+    game = GameState.new(rng, width=width, height=height)
+    stars = make_stars(width, height, rng)
 
     running = True
     while running:
@@ -44,7 +50,13 @@ def main() -> None:
                     running = False
                 elif event.key == pygame.K_r and game.status is not FlightStatus.FLYING:
                     game.reset(rng)
-                    stars = [(rng.randrange(0, SCREEN_WIDTH), rng.randrange(0, 330), rng.randrange(1, 3)) for _ in range(120)]
+                    stars = make_stars(game.width, game.height, rng)
+            elif event.type == pygame.VIDEORESIZE:
+                width = max(MIN_SCREEN_WIDTH, event.w)
+                height = max(MIN_SCREEN_HEIGHT, event.h)
+                screen = pygame.display.set_mode((width, height), pygame.RESIZABLE)
+                game.reset(rng, width=width, height=height)
+                stars = make_stars(width, height, rng)
 
         keys = pygame.key.get_pressed()
         controls = Controls(
@@ -58,6 +70,12 @@ def main() -> None:
         pygame.display.flip()
 
     pygame.quit()
+
+
+def make_stars(width: int, height: int, rng: Random) -> list[tuple[int, int, int]]:
+    star_count = max(65, min(180, int(width * height / 4000)))
+    sky_height = max(80, int(height * 0.55))
+    return [(rng.randrange(0, width), rng.randrange(0, sky_height), rng.randrange(1, 3)) for _ in range(star_count)]
 
 
 def draw_scene(
@@ -75,17 +93,18 @@ def draw_scene(
 
 
 def draw_sky(screen: pygame.Surface, stars: list[tuple[int, int, int]]) -> None:
-    for y in range(SCREEN_HEIGHT):
-        amount = y / SCREEN_HEIGHT
+    width, height = screen.get_size()
+    for y in range(height):
+        amount = y / height
         color = tuple(int(SKY_TOP[i] + (SKY_BOTTOM[i] - SKY_TOP[i]) * amount) for i in range(3))
-        pygame.draw.line(screen, color, (0, y), (SCREEN_WIDTH, y))
+        pygame.draw.line(screen, color, (0, y), (width, y))
     for x, y, radius in stars:
         shade = 155 + radius * 35
         pygame.draw.circle(screen, (shade, shade, shade), (x, y), radius)
 
 
 def draw_terrain(screen: pygame.Surface, game: GameState) -> None:
-    polygon = list(game.terrain.points) + [(SCREEN_WIDTH, SCREEN_HEIGHT), (0, SCREEN_HEIGHT)]
+    polygon = list(game.terrain.points) + [(game.width, game.height), (0, game.height)]
     pygame.draw.polygon(screen, MOON, polygon)
     pygame.draw.lines(screen, MOON_DARK, False, game.terrain.points, 3)
     for pad in game.terrain.landing_pads:
@@ -157,11 +176,12 @@ def draw_status_overlay(
         title = "CRASH"
         title_color = RED
 
-    panel = pygame.Rect(210, 210, 380, 145)
+    panel = pygame.Rect(0, 0, 380, 145)
+    panel.center = (game.width // 2, game.height // 2)
     pygame.draw.rect(screen, (10, 12, 16), panel, border_radius=8)
     pygame.draw.rect(screen, title_color, panel, 2, border_radius=8)
     title_surface = big_font.render(title, True, title_color)
-    screen.blit(title_surface, title_surface.get_rect(center=(SCREEN_WIDTH // 2, 245)))
+    screen.blit(title_surface, title_surface.get_rect(center=(game.width // 2, panel.top + 35)))
 
     report = game.report
     if report:
@@ -169,10 +189,10 @@ def draw_status_overlay(
             f"H {report.horizontal_speed:.1f}  V {report.vertical_speed:.1f}  Pitch {report.pitch_angle:.1f} deg"
         )
         detail_surface = font.render(details, True, HUD)
-        screen.blit(detail_surface, detail_surface.get_rect(center=(SCREEN_WIDTH // 2, 290)))
+        screen.blit(detail_surface, detail_surface.get_rect(center=(game.width // 2, panel.top + 80)))
 
     restart = font.render("Press R to restart or Esc to quit", True, HUD)
-    screen.blit(restart, restart.get_rect(center=(SCREEN_WIDTH // 2, 323)))
+    screen.blit(restart, restart.get_rect(center=(game.width // 2, panel.top + 113)))
 
 
 def rotated_vector(x: float, y: float, angle_deg: float) -> tuple[float, float]:
