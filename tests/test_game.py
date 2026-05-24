@@ -41,6 +41,63 @@ def test_reset_can_rebuild_for_new_dimensions() -> None:
     assert game.terrain.points[-1][0] == 640
 
 
+def test_thrust_level_changes_are_clamped() -> None:
+    game = GameState.new(Random(5), width=800, height=600)
+
+    game.change_thrust_level(4)
+    assert game.thrust_level == 4
+    assert game.thrust_percent == 40
+
+    game.change_thrust_level(20)
+    assert game.thrust_level == 10
+    assert game.thrust_percent == 100
+
+    game.change_thrust_level(-99)
+    assert game.thrust_level == 0
+    assert game.thrust_percent == 0
+
+
+def test_thrust_level_applies_continuous_thrust_without_thrust_button() -> None:
+    terrain = Terrain(points=((0.0, 500.0), (800.0, 500.0)), landing_pads=())
+    game = GameState(
+        width=800,
+        height=600,
+        terrain=terrain,
+        lander=Lander(x=100.0, y=100.0, vx=0.0, vy=0.0, angle_deg=0.0, fuel=100.0),
+    )
+
+    game.set_thrust_level(10)
+    game.update(Controls(), 1 / 20)
+
+    assert game.thrust_percent == 100
+    assert game.lander.vy < 0.0
+    assert game.lander.fuel < 100.0
+
+
+def test_partial_thrust_burns_less_fuel_than_full_thrust() -> None:
+    terrain = Terrain(points=((0.0, 500.0), (800.0, 500.0)), landing_pads=())
+    full = GameState(
+        width=800,
+        height=600,
+        terrain=terrain,
+        lander=Lander(x=100.0, y=100.0, vx=0.0, vy=0.0, angle_deg=0.0, fuel=100.0),
+    )
+    partial = GameState(
+        width=800,
+        height=600,
+        terrain=terrain,
+        lander=Lander(x=100.0, y=100.0, vx=0.0, vy=0.0, angle_deg=0.0, fuel=100.0),
+    )
+
+    full.set_thrust_level(10)
+    partial.set_thrust_level(5)
+    full.update(Controls(), 1 / 20)
+    partial.update(Controls(), 1 / 20)
+
+    assert partial.lander.fuel > full.lander.fuel
+    assert partial.thrust_percent == 50
+
+
 def test_slow_level_contact_on_pad_lands_successfully() -> None:
     terrain = Terrain(
         points=((0.0, 500.0), (300.0, 500.0), (420.0, 500.0), (800.0, 500.0)),
@@ -108,7 +165,8 @@ def test_fuel_exhaustion_loses_game() -> None:
         lander=Lander(x=100.0, y=100.0, vx=0.0, vy=0.0, angle_deg=0.0, fuel=0.1),
     )
 
-    game.update(Controls(thrust=True), 1 / 10)
+    game.set_thrust_level(10)
+    game.update(Controls(), 1 / 10)
 
     assert game.status is FlightStatus.OUT_OF_FUEL
     assert game.report is not None

@@ -19,6 +19,7 @@ from moon_lander.constants import (
     SAFE_HORIZONTAL_SPEED,
     SAFE_PITCH_DEG,
     SAFE_VERTICAL_SPEED,
+    THRUST_LEVELS,
 )
 from moon_lander.terrain import Terrain, generate_terrain
 
@@ -34,7 +35,6 @@ class FlightStatus(str, Enum):
 class Controls:
     rotate_left: bool = False
     rotate_right: bool = False
-    thrust: bool = False
 
 
 @dataclass(frozen=True)
@@ -62,6 +62,7 @@ class GameState:
     terrain: Terrain
     lander: Lander
     status: FlightStatus = FlightStatus.FLYING
+    thrust_level: int = 0
     thrust_percent: int = 0
     report: ImpactReport | None = None
 
@@ -104,8 +105,16 @@ class GameState:
         self.terrain = fresh.terrain
         self.lander = fresh.lander
         self.status = fresh.status
+        self.thrust_level = fresh.thrust_level
         self.thrust_percent = fresh.thrust_percent
         self.report = fresh.report
+
+    def change_thrust_level(self, delta: int) -> None:
+        self.set_thrust_level(self.thrust_level + delta)
+
+    def set_thrust_level(self, level: int) -> None:
+        self.thrust_level = max(0, min(THRUST_LEVELS, level))
+        self.thrust_percent = int(self.thrust_level / THRUST_LEVELS * 100)
 
     def update(self, controls: Controls, dt: float) -> None:
         if self.status is not FlightStatus.FLYING:
@@ -124,23 +133,27 @@ class GameState:
         ax = 0.0
         ay = GRAVITY
         fuel = lander.fuel
-        thrusting = controls.thrust and fuel > 0.0
+        thrust_factor = self.thrust_level / THRUST_LEVELS
+        thrusting = thrust_factor > 0.0 and fuel > 0.0
         if thrusting:
-            fuel = max(0.0, fuel - FUEL_BURN_RATE * dt)
+            fuel = max(0.0, fuel - FUEL_BURN_RATE * thrust_factor * dt)
             thrust_angle = radians(angle)
-            ax += sin(thrust_angle) * MAIN_THRUST_ACCEL
-            ay -= cos(thrust_angle) * MAIN_THRUST_ACCEL
+            thrust_accel = MAIN_THRUST_ACCEL * thrust_factor
+            ax += sin(thrust_angle) * thrust_accel
+            ay -= cos(thrust_angle) * thrust_accel
 
         vx = lander.vx + ax * dt
         vy = lander.vy + ay * dt
         x = lander.x + vx * dt
         y = lander.y + vy * dt
 
-        self.thrust_percent = 100 if thrusting else 0
+        self.thrust_percent = int(self.thrust_level / THRUST_LEVELS * 100) if thrusting else 0
         self.lander = replace(lander, x=x, y=y, vx=vx, vy=vy, angle_deg=angle, fuel=fuel)
 
-        if fuel <= 0.0:
+        if thrusting and fuel <= 0.0:
             self.status = FlightStatus.OUT_OF_FUEL
+            self.thrust_level = 0
+            self.thrust_percent = 0
             self.report = ImpactReport(abs(vx), abs(vy), abs(angle), "Fuel exhausted")
             return
 

@@ -32,6 +32,7 @@ RESIZE_COMMIT_DELAY_MS = 180
 def main() -> None:
     pygame.init()
     pygame.display.set_caption("Moon Lander")
+    pygame.key.set_repeat(150, 75)
     screen = pygame.display.set_mode((DEFAULT_SCREEN_WIDTH, DEFAULT_SCREEN_HEIGHT), pygame.RESIZABLE)
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("consolas", 18)
@@ -55,6 +56,10 @@ def main() -> None:
                 elif event.key == pygame.K_r and game.status is not FlightStatus.FLYING:
                     game.reset(rng)
                     stars = make_stars(game.width, game.height, rng)
+                elif event.key in (pygame.K_UP, pygame.K_w, pygame.K_SPACE):
+                    game.change_thrust_level(1)
+                elif event.key in (pygame.K_DOWN, pygame.K_s):
+                    game.change_thrust_level(-1)
             elif is_resize_event(event):
                 pending_resize = normalized_window_size(*resize_event_size(event))
                 last_resize_event_ms = pygame.time.get_ticks()
@@ -70,7 +75,6 @@ def main() -> None:
         controls = Controls(
             rotate_left=keys[pygame.K_LEFT] or keys[pygame.K_a],
             rotate_right=keys[pygame.K_RIGHT] or keys[pygame.K_d],
-            thrust=keys[pygame.K_UP] or keys[pygame.K_w] or keys[pygame.K_SPACE],
         )
         game.update(controls, dt)
 
@@ -169,9 +173,14 @@ def draw_lander(screen: pygame.Surface, game: GameState) -> None:
     pygame.draw.line(screen, LEM_SHADOW, p(-9, 2), p(9, 2), 2)
 
     if game.status is FlightStatus.FLYING and game.thrust_percent:
-        flame = [p(-5, 9), p(0, 25), p(5, 9)]
+        flame_scale = game.thrust_percent / 100.0
+        flame_length = 8.0 + 22.0 * flame_scale
+        flame_width = 3.0 + 4.0 * flame_scale
+        flame = [p(-flame_width, 9), p(0, 9 + flame_length), p(flame_width, 9)]
         pygame.draw.polygon(screen, FLAME, flame)
-        pygame.draw.polygon(screen, AMBER, [p(-3, 10), p(0, 18), p(3, 10)])
+        inner_width = max(1.5, flame_width * 0.55)
+        inner_length = max(5.0, flame_length * 0.62)
+        pygame.draw.polygon(screen, AMBER, [p(-inner_width, 10), p(0, 10 + inner_length), p(inner_width, 10)])
 
 
 def draw_hud(screen: pygame.Surface, game: GameState, font: pygame.font.Font) -> None:
@@ -185,7 +194,8 @@ def draw_hud(screen: pygame.Surface, game: GameState, font: pygame.font.Font) ->
         "",
         "Left/A: roll left",
         "Right/D: roll right",
-        "Up/W/Space: thrust",
+        "Up/W/Space: thrust +",
+        "Down/S: thrust -",
     ]
     if game.status is not FlightStatus.FLYING:
         lines.append("R: restart")
