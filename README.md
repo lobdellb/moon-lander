@@ -100,9 +100,12 @@ The current result came from this rough sequence of asks:
 6. Allow full 360-degree rotation.
 7. Do not end the game immediately when fuel runs out; keep the craft moving until it lands or crashes.
 8. Wrap horizontal screen exits so the craft leaving right re-enters from the left and vice versa.
-9. Add crash animation with explosion rings, sparks, and debris-like spacecraft fragments.
-10. Add procedural rocket audio whose volume scales with throttle.
-11. Add the GitHub remote, merge unrelated remote history safely, and push the project.
+9. Add the GitHub remote, merge unrelated remote history safely, and push the project.
+10. Expand the README and add a more complete `DESIGN.md` describing the architecture, rules, and prompt history.
+11. Add a crash explosion animation with expanding rings and sparks.
+12. Make crashes look more like the spacecraft splatters by adding flying debris fragments.
+13. Add procedural rocket audio whose volume scales with throttle.
+14. Update this README prompt history with the most recent asks.
 
 ## Repository Layout
 
