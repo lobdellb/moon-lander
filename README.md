@@ -1,6 +1,6 @@
 # Moon Lander
 
-A small 2D lunar lander built with Python and pygame.
+Classic moon lander game, vibe coded in Python with pygame.
 
 ## Setup
 
@@ -24,6 +24,7 @@ uv run pytest
 
 - `Left` / `A`: roll counter-clockwise
 - `Right` / `D`: roll clockwise
-- `Up` / `W` / `Space`: thrust
-- `R`: restart after landing, crash, or fuel loss
+- `Up` / `W` / `Space`: increase thrust level
+- `Down` / `S`: decrease thrust level
+- `R`: restart after landing or crash
 - `Esc`: quit
