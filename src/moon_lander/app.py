@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from math import cos, radians, sin
+from math import cos, pi, radians, sin
 from random import Random
 
 import pygame
@@ -133,6 +133,7 @@ def draw_scene(
     draw_sky(screen, stars)
     draw_terrain(screen, game)
     draw_lander(screen, game)
+    draw_explosion(screen, game)
     draw_hud(screen, game, font)
     draw_status_overlay(screen, game, big_font, font)
 
@@ -181,6 +182,40 @@ def draw_lander(screen: pygame.Surface, game: GameState) -> None:
         inner_width = max(1.5, flame_width * 0.55)
         inner_length = max(5.0, flame_length * 0.62)
         pygame.draw.polygon(screen, AMBER, [p(-inner_width, 10), p(0, 10 + inner_length), p(inner_width, 10)])
+
+
+def draw_explosion(screen: pygame.Surface, game: GameState) -> None:
+    explosion = game.explosion
+    if explosion is None or explosion.elapsed > 1.4:
+        return
+
+    progress = min(1.0, explosion.elapsed / 1.4)
+    center = int(explosion.x), int(explosion.y)
+    base_radius = int((18 + 54 * progress) * explosion.intensity)
+    alpha = max(0, int(220 * (1.0 - progress)))
+
+    surface = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+    pygame.draw.circle(surface, (255, 210, 82, alpha), center, max(4, base_radius // 2), 2)
+    pygame.draw.circle(surface, (255, 96, 46, alpha), center, max(7, base_radius), 3)
+    pygame.draw.circle(surface, (92, 88, 84, alpha // 2), center, max(10, int(base_radius * 1.25)), 2)
+
+    spark_count = 18
+    for idx in range(spark_count):
+        angle = (idx / spark_count) * 2.0 * pi + explosion.intensity * 0.7
+        reach = (20 + (idx % 5) * 7 + 44 * progress) * explosion.intensity
+        start_distance = reach * 0.35
+        start = (
+            int(explosion.x + cos(angle) * start_distance),
+            int(explosion.y + sin(angle) * start_distance),
+        )
+        end = (
+            int(explosion.x + cos(angle) * reach),
+            int(explosion.y + sin(angle) * reach),
+        )
+        color = (255, 180 - (idx % 3) * 35, 58, alpha)
+        pygame.draw.line(surface, color, start, end, max(1, int(3 * (1.0 - progress))))
+
+    screen.blit(surface, (0, 0))
 
 
 def draw_hud(screen: pygame.Surface, game: GameState, font: pygame.font.Font) -> None:

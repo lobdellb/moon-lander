@@ -153,6 +153,47 @@ def test_tilted_contact_crashes_on_pad() -> None:
     assert game.status is FlightStatus.CRASHED
 
 
+def test_crash_creates_and_advances_explosion() -> None:
+    terrain = Terrain(points=((0.0, 500.0), (800.0, 500.0)), landing_pads=())
+    game = GameState(
+        width=800,
+        height=600,
+        terrain=terrain,
+        lander=Lander(x=100.0, y=660.0, vx=10.0, vy=80.0, angle_deg=20.0, fuel=50.0),
+    )
+
+    game.update(Controls(), 1 / 20)
+
+    assert game.status is FlightStatus.CRASHED
+    assert game.explosion is not None
+    assert game.explosion.x == game.lander.x
+    assert game.explosion.y == game.lander.y
+    assert game.explosion.intensity > 0
+
+    game.update(Controls(), 1 / 20)
+
+    assert game.explosion is not None
+    assert game.explosion.elapsed > 0
+
+
+def test_reset_clears_explosion() -> None:
+    terrain = Terrain(points=((0.0, 500.0), (800.0, 500.0)), landing_pads=())
+    game = GameState(
+        width=800,
+        height=600,
+        terrain=terrain,
+        lander=Lander(x=100.0, y=660.0, vx=10.0, vy=80.0, angle_deg=20.0, fuel=50.0),
+    )
+    game.update(Controls(), 1 / 20)
+
+    assert game.explosion is not None
+
+    game.reset(Random(9), width=800, height=600)
+
+    assert game.status is FlightStatus.FLYING
+    assert game.explosion is None
+
+
 def test_full_rotation_is_allowed() -> None:
     terrain = Terrain(points=((0.0, 500.0), (800.0, 500.0)), landing_pads=())
     game = GameState(

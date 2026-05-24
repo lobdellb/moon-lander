@@ -53,6 +53,14 @@ class ImpactReport:
     message: str
 
 
+@dataclass(frozen=True)
+class Explosion:
+    x: float
+    y: float
+    intensity: float
+    elapsed: float = 0.0
+
+
 @dataclass
 class GameState:
     width: int
@@ -63,6 +71,7 @@ class GameState:
     thrust_level: int = 0
     thrust_percent: int = 0
     report: ImpactReport | None = None
+    explosion: Explosion | None = None
 
     @classmethod
     def new(
@@ -106,6 +115,7 @@ class GameState:
         self.thrust_level = fresh.thrust_level
         self.thrust_percent = fresh.thrust_percent
         self.report = fresh.report
+        self.explosion = fresh.explosion
 
     def change_thrust_level(self, delta: int) -> None:
         self.set_thrust_level(self.thrust_level + delta)
@@ -115,11 +125,12 @@ class GameState:
         self.thrust_percent = int(self.thrust_level / THRUST_LEVELS * 100)
 
     def update(self, controls: Controls, dt: float) -> None:
+        dt = min(max(dt, 0.0), 1.0 / 20.0)
         if self.status is not FlightStatus.FLYING:
             self.thrust_percent = 0
+            self._update_explosion(dt)
             return
 
-        dt = min(max(dt, 0.0), 1.0 / 20.0)
         lander = self.lander
         angle = lander.angle_deg
         if controls.rotate_left:
@@ -178,6 +189,10 @@ class GameState:
         if self.lander.y > self.height + 50:
             self._crash("Lost contact with the lunar surface")
 
+    def _update_explosion(self, dt: float) -> None:
+        if self.explosion is not None:
+            self.explosion = replace(self.explosion, elapsed=self.explosion.elapsed + dt)
+
     def _resolve_terrain_contact(self) -> None:
         left_foot, right_foot = self.foot_points()
         sample_points = (
@@ -220,10 +235,14 @@ class GameState:
 
     def _crash(self, message: str) -> None:
         self.status = FlightStatus.CRASHED
+        self.thrust_level = 0
         self.thrust_percent = 0
+        impact_speed = (self.lander.vx**2 + self.lander.vy**2) ** 0.5
+        intensity = max(0.6, min(1.8, impact_speed / 55.0))
         self.report = ImpactReport(
             abs(self.lander.vx),
             abs(self.lander.vy),
             abs(self.lander.angle_deg),
             message,
         )
+        self.explosion = Explosion(self.lander.x, self.lander.y, intensity)
