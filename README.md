@@ -67,6 +67,7 @@ The `-B` flag avoids writing Python bytecode while running tests.
 - Thrust has 10 levels: `0` through `10`.
 - The HUD displays thrust as a percentage.
 - The flame grows and shrinks based on current thrust percentage.
+- Rocket audio is generated procedurally and its volume follows the current thrust percentage.
 - Fuel is finite.
 - When fuel reaches zero, the throttle is set to zero and the craft keeps moving under gravity.
 - The game ends only on successful landing or crash.
@@ -99,12 +100,15 @@ The current result came from this rough sequence of asks:
 6. Allow full 360-degree rotation.
 7. Do not end the game immediately when fuel runs out; keep the craft moving until it lands or crashes.
 8. Wrap horizontal screen exits so the craft leaving right re-enters from the left and vice versa.
-9. Add the GitHub remote, merge unrelated remote history safely, and push the project.
+9. Add crash animation with explosion rings, sparks, and debris-like spacecraft fragments.
+10. Add procedural rocket audio whose volume scales with throttle.
+11. Add the GitHub remote, merge unrelated remote history safely, and push the project.
 
 ## Repository Layout
 
 - `pyproject.toml`: package metadata, dependencies, console script, and pytest configuration.
-- `src/moon_lander/app.py`: pygame window, input handling, drawing, resize behavior, and app loop.
+- `src/moon_lander/app.py`: pygame window, input handling, drawing, resize behavior, audio updates, and app loop.
+- `src/moon_lander/audio.py`: procedural rocket sound generation and throttle-linked playback control.
 - `src/moon_lander/game.py`: deterministic game state, physics, fuel, collision, landing, crash, and wrap rules.
 - `src/moon_lander/terrain.py`: generated lunar terrain and landing pads.
 - `src/moon_lander/constants.py`: tunable simulation and screen constants.

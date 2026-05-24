@@ -5,6 +5,7 @@ from random import Random
 
 import pygame
 
+from moon_lander.audio import RocketAudio
 from moon_lander.constants import (
     DEFAULT_SCREEN_HEIGHT,
     DEFAULT_SCREEN_WIDTH,
@@ -30,6 +31,10 @@ RESIZE_COMMIT_DELAY_MS = 180
 
 
 def main() -> None:
+    try:
+        pygame.mixer.pre_init(frequency=22_050, size=-16, channels=1, buffer=512)
+    except pygame.error:
+        pass
     pygame.init()
     pygame.display.set_caption("Moon Lander")
     pygame.key.set_repeat(150, 75)
@@ -37,6 +42,7 @@ def main() -> None:
     clock = pygame.time.Clock()
     font = pygame.font.SysFont("consolas", 18)
     big_font = pygame.font.SysFont("consolas", 34, bold=True)
+    rocket_audio = RocketAudio.create(pygame)
     rng = Random()
     width, height = screen.get_size()
     game = GameState.new(rng, width=width, height=height)
@@ -77,10 +83,12 @@ def main() -> None:
             rotate_right=keys[pygame.K_RIGHT] or keys[pygame.K_d],
         )
         game.update(controls, dt)
+        rocket_audio.update(game.thrust_percent if game.status is FlightStatus.FLYING else 0)
 
         draw_scene(screen, game, stars, font, big_font)
         pygame.display.flip()
 
+    rocket_audio.stop()
     pygame.quit()
 
 

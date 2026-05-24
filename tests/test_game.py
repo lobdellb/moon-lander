@@ -1,8 +1,26 @@
 from random import Random
 
 from moon_lander.app import normalized_window_size
+from moon_lander.audio import generate_rocket_samples, throttle_volume
 from moon_lander.game import Controls, FlightStatus, GameState, Lander
 from moon_lander.terrain import LandingPad, Terrain, generate_terrain
+
+
+def test_rocket_audio_samples_are_16_bit_and_non_silent() -> None:
+    samples = generate_rocket_samples(sample_rate=1_000, seconds=0.1, seed=1)
+
+    assert len(samples) == 100
+    assert min(samples) >= -32767
+    assert max(samples) <= 32767
+    assert len(set(samples)) > 20
+
+
+def test_throttle_volume_is_clamped_and_nonlinear() -> None:
+    assert throttle_volume(-10) == 0.0
+    assert throttle_volume(0) == 0.0
+    assert 0.0 < throttle_volume(50) < 0.5
+    assert throttle_volume(100) == 1.0
+    assert throttle_volume(120) == 1.0
 
 
 def test_generated_terrain_has_flat_landing_pads() -> None:
